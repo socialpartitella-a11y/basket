@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Tiri Liberi Touch</title>
+  <!-- Icona scheda browser -->
+<link rel="icon" type="image/jpeg" href="favicon.jpeg">
+
+<!-- Icona per quando salvi il gioco sulla Home del telefono -->
+<link rel="apple-touch-icon" href="favicon.jpeg">
+  <style>
+    /* Reset e palette sala giochi */
+    :root {
+      --bg: #050810;
+      --surface: #0f172a;
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --orange: #f97316;
+      --orange-dark: #c2410c;
+      --green: #22c55e;
+      --gold: #facc15;
+      --cyan: #38bdf8;
+      --red: #ef4444;
+    }
+
+
+    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at top, #1b2436 0%, var(--bg) 72%);
+      color: var(--text);
+      touch-action: none;
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: #080c15;
+      box-shadow: 0 0 80px rgba(0, 0, 0, 0.85);
+    }
+
+    /* HUD superiore pulito */
+    .hud {
+      position: relative;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      background: rgba(8, 12, 21, 0.94);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill {
+      background: rgba(30, 41, 59, 0.68);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 12px;
+      padding: 4px 8px;
+      min-width: 48px;
+      text-align: center;
+    }
+
+    .pill .lbl {
+      font-size: 0.54rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .pill .val {
+      font-size: 0.92rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .val.orange { color: var(--orange); }
+    .val.green { color: #4ade80; }
+    .val.cyan { color: var(--cyan); }
+    .val.gold { color: var(--gold); }
+
+    /* Pulsante "Termina Partita" visibile SOLO in Sfida Infinita */
+    .end-run-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      border: 1px solid #fecaca;
+      color: #ffffff;
+      border-radius: 11px;
+      padding: 0 11px;
+      height: 34px;
+      font-size: 0.7rem;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.38);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .end-run-btn.show { display: inline-flex; }
+    .end-run-btn:active { transform: scale(0.94); }
+    .end-run-btn:hover { filter: brightness(1.08); }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(30, 41, 59, 0.82);
+      color: var(--text);
+      font-size: 0.92rem;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn:hover { border-color: var(--orange); }
+
+    /* Campo 2.5D a tutto schermo */
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: #0b1120;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas:active { cursor: grabbing; }
+
+    .top-overlays {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .mode-badge {
+      background: rgba(5, 8, 16, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #e2e8f0;
+      backdrop-filter: blur(6px);
+      white-space: nowrap;
+    }
+
+    .fire-badge {
+      background: linear-gradient(135deg, #f97316, #ef4444);
+      border: 1px solid #fde047;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #fff;
+      box-shadow: 0 0 18px rgba(249, 115, 22, 0.85);
+      opacity: 0;
+      transform: scale(0.8);
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .fire-badge.show {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Banner di feedback ("SWISH!", "CANESTRO!", "FERRO!", "AIRBALL!") */
+    .feedback-banner {
+      position: absolute;
+      top: 19%;
+      left: 50%;
+      transform: translateX(-50%) scale(0.85);
+      z-index: 8;
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-size: 1.08rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      white-space: nowrap;
+    }
+
+    .feedback-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    .feedback-banner.swish {
+      background: linear-gradient(135deg, #22c55e, #15803d);
+      border: 2px solid #bbf7d0;
+      color: #fff;
+    }
+
+    .feedback-banner.score {
+      background: linear-gradient(135deg, #facc15, #ca8a04);
+      border: 2px solid #fef08a;
+      color: #1c1917;
+    }
+
+    .feedback-banner.miss {
+      background: linear-gradient(135deg, #ef4444, #991b1b);
+      border: 2px solid #fecaca;
+      color: #fff;
+    }
+
+    .perfect-flash {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      background: radial-gradient(circle at 50% 34%, rgba(250, 204, 21, 0.34), rgba(34, 197, 94, 0.16) 48%, transparent 76%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .perfect-flash.show { opacity: 1; }
+
+    .swipe-hint {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      background: rgba(5, 8, 16, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 0.25s ease;
+    }
+
+    .swipe-hint.hidden { opacity: 0; }
+
+    /* Overlay Menu / Riepilogo Finale */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(5, 8, 15, 0.82);
+      backdrop-filter: blur(8px);
+      transition: opacity 0.22s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 396px;
+      background: linear-gradient(160deg, #172033 0%, #0a0f1c 100%);
+      border: 1px solid rgba(249, 115, 22, 0.35);
+      border-radius: 24px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.64rem;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #fdba74;
+      background: rgba(249, 115, 22, 0.16);
+      border: 1px solid rgba(249, 115, 22, 0.4);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 10px;
+    }
+
+    .card h1 {
+      font-size: 1.75rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.48;
+      margin-bottom: 18px;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .mode-btn {
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 16px;
+      background: #131c2e;
+      color: var(--text);
+      padding: 15px 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn:hover, .mode-btn:active {
+      border-color: var(--orange);
+      background: #1c2438;
+      transform: translateY(-2px);
+    }
+
+    .mode-btn .m-title { font-size: 0.98rem; font-weight: 900; margin-bottom: 3px; }
+    .mode-btn .m-desc { font-size: 0.7rem; color: var(--muted); }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .sum-box {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    .sum-box .s-lbl {
+      font-size: 0.6rem;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .sum-box .s-val {
+      font-size: 1.24rem;
+      font-weight: 900;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      border: 2px solid #fed7aa;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #fb923c 0%, #f97316 45%, #c2410c 100%);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 12px 14px;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(249, 115, 22, 0.42);
+      transition: transform 0.1s ease;
+    }
+
+    .secondary-btn {
+      width: 100%;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 16px;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .primary-btn:active, .secondary-btn:active { transform: scale(0.97); }
+    .secondary-btn:hover { border-color: var(--orange); }
+
+    @media (max-width: 440px) {
+      .pill { min-width: 42px; padding: 4px 6px; }
+      .pill .val { font-size: 0.82rem; }
+      .hide-sm { display: none; }
+      .end-run-btn { font-size: 0.62rem; padding: 0 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- HUD superiore pulito -->
+    <header class="hud">
+      <div class="hud-group">
+        <div class="pill">
+          <div class="lbl">Punti</div>
+          <div class="val orange" id="scoreEl">0</div>
+        </div>
+        <div class="pill">
+          <div class="lbl">Canestri</div>
+          <div class="val" id="madeEl">0/10</div>
+        </div>
+        <div class="pill hide-sm">
+          <div class="lbl">% Tiro</div>
+          <div class="val cyan" id="pctEl">0%</div>
+        </div>
+        <div class="pill">
+          <div class="lbl">Striscia</div>
+          <div class="val green" id="streakEl">0</div>
+        </div>
+      </div>
+      <div class="hud-group">
+        <!-- Visibile SOLO in modalità Sfida Infinita -->
+        <button class="end-run-btn" id="endRunBtn" title="Termina partita e torna alla scelta modalità">Termina Partita</button>
+        <div class="pill">
+          <div class="lbl">Record</div>
+          <div class="val gold" id="bestEl">0</div>
+        </div>
+        <button class="icon-btn" id="muteBtn" title="Audio ON/OFF" aria-label="Audio">🔊</button>
+      </div>
+    </header>
+
+    <!-- Campo 2.5D a tutto schermo: controllo 100% swipe -->
+    <main class="stage" id="stage">
+      <div class="top-overlays">
+        <div class="mode-badge" id="modeBadge">10 TIRI</div>
+        <div class="fire-badge" id="fireBadge">🔥 IN FUOCO!</div>
+      </div>
+
+      <div class="perfect-flash" id="perfectFlash"></div>
+      <div class="feedback-banner" id="feedbackBanner">SWISH!</div>
+      <div class="swipe-hint" id="swipeHint">☝️ Trascina il pallone verso il canestro e rilascia</div>
+      <canvas id="gameCanvas"></canvas>
+    </main>
+
+    <!-- Schermata iniziale: 2 modalità, nessun selettore di difficoltà -->
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <span class="tag">Swipe Physics</span>
+        <h1>Tiri Liberi Touch</h1>
+        <p>Nessuna barra e nessun pulsante di tiro: <strong>tocca il pallone, trascina verso il canestro e rilascia</strong>. Con 3 canestri di fila entri <strong>IN FUOCO</strong> e il canestro inizia a muoversi leggermente!</p>
+        <div class="mode-grid">
+          <button class="mode-btn" id="startTenBtn">
+            <div class="m-title">10 Tiri</div>
+            <div class="m-desc">Sfida classica con riepilogo</div>
+          </button>
+          <button class="mode-btn" id="startEndlessBtn">
+            <div class="m-title">Sfida Infinita</div>
+            <div class="m-desc">Non perdi mai • Tiri liberi</div>
+          </button>
+        </div>
+        <p style="margin-bottom:0;font-size:0.78rem;">Record salvato: <strong style="color:#facc15" id="startBestEl">0</strong> punti</p>
+      </div>
+    </div>
+
+    <!-- Riepilogo finale (Modalità 10 Tiri) -->
+    <div class="overlay hidden" id="endOverlay">
+      <div class="card">
+        <span class="tag">Fischio Finale</span>
+        <h1 id="endTitle">Serie Completata!</h1>
+        <div class="summary-stats">
+          <div class="sum-box">
+            <div class="s-lbl">Canestri</div>
+            <div class="s-val" style="color:#4ade80" id="sumMade">0 / 10</div>
+          </div>
+          <div class="sum-box">
+            <div class="s-lbl">Percentuale</div>
+            <div class="s-val" style="color:#38bdf8" id="sumPct">0%</div>
+          </div>
+          <div class="sum-box">
+            <div class="s-lbl">Punti</div>
+            <div class="s-val" style="color:#f97316" id="sumScore">0</div>
+          </div>
+          <div class="sum-box">
+            <div class="s-lbl">Record</div>
+            <div class="s-val" style="color:#facc15" id="sumBest">0</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="primary-btn" id="replayBtn">Rigioca</button>
+          <button class="secondary-btn" id="backMenuBtn">Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'tiri_liberi_touch_best_v5';
+
+      // Riferimenti DOM
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const stage = document.getElementById('stage');
+      const scoreEl = document.getElementById('scoreEl');
+      const madeEl = document.getElementById('madeEl');
+      const pctEl = document.getElementById('pctEl');
+      const streakEl = document.getElementById('streakEl');
+      const bestEl = document.getElementById('bestEl');
+      const startBestEl = document.getElementById('startBestEl');
+      const endRunBtn = document.getElementById('endRunBtn');
+      const modeBadge = document.getElementById('modeBadge');
+      const fireBadge = document.getElementById('fireBadge');
+      const swipeHint = document.getElementById('swipeHint');
+      const feedbackBanner = document.getElementById('feedbackBanner');
+      const perfectFlash = document.getElementById('perfectFlash');
+      const startOverlay = document.getElementById('startOverlay');
+      const endOverlay = document.getElementById('endOverlay');
+      const muteBtn = document.getElementById('muteBtn');
+
+      // Audio sintetizzato via Web Audio API
+      let audioCtx = null;
+      let isMuted = false;
+
+      function ensureAudio() {
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (e) {}
+      }
+
+      function playSound(kind) {
+        if (isMuted) return;
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+
+          if (kind === 'swipe') {
+            const len = Math.floor(audioCtx.sampleRate * 0.14);
+            const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+              d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+            }
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            const flt = audioCtx.createBiquadFilter();
+            flt.type = 'bandpass';
+            flt.frequency.setValueAtTime(520, now);
+            flt.frequency.exponentialRampToValueAtTime(1450, now + 0.12);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.24, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            src.connect(flt);
+            flt.connect(g);
+            g.connect(audioCtx.destination);
+            src.start(now);
+          } else if (kind === 'swish') {
+            const len = Math.floor(audioCtx.sampleRate * 0.28);
+            const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+              d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.35);
+            }
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            const flt = audioCtx.createBiquadFilter();
+            flt.type = 'bandpass';
+            flt.frequency.setValueAtTime(1950, now);
+            flt.frequency.exponentialRampToValueAtTime(620, now + 0.24);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.45, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+            src.connect(flt);
+            flt.connect(g);
+            g.connect(audioCtx.destination);
+            src.start(now);
+
+            [523.25, 659.25, 783.99].forEach((f, i) => {
+              const osc = audioCtx.createOscillator();
+              const og = audioCtx.createGain();
+              osc.type = 'triangle';
+              const t = now + i * 0.055;
+              osc.frequency.setValueAtTime(f, t);
+              og.gain.setValueAtTime(0.14, t);
+              og.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+              osc.connect(og);
+              og.connect(audioCtx.destination);
+              osc.start(t);
+              osc.stop(t + 0.27);
+            });
+          } else if (kind === 'rim') {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(215, now);
+            osc.frequency.exponentialRampToValueAtTime(68, now + 0.14);
+            g.gain.setValueAtTime(0.24, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.17);
+          } else if (kind === 'board') {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.exponentialRampToValueAtTime(52, now + 0.09);
+            g.gain.setValueAtTime(0.28, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.11);
+          } else if (kind === 'miss') {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(175, now);
+            osc.frequency.exponentialRampToValueAtTime(92, now + 0.22);
+            g.gain.setValueAtTime(0.14, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.25);
+          } else if (kind === 'crowd') {
+            const len = Math.floor(audioCtx.sampleRate * 0.72);
+            const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+              d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+            }
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            const flt = audioCtx.createBiquadFilter();
+            flt.type = 'lowpass';
+            flt.frequency.value = 920;
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.18, now);
+            src.connect(flt);
+            flt.connect(g);
+            g.connect(audioCtx.destination);
+            src.start(now);
+          } else if (kind === 'whistle') {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(2200, now);
+            osc.frequency.setValueAtTime(2480, now + 0.1);
+            osc.frequency.setValueAtTime(2150, now + 0.22);
+            g.gain.setValueAtTime(0.18, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.48);
+          }
+        } catch (e) {}
+      }
+
+      // Stato del gioco
+      let bestScore = 0;
+      try {
+        bestScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+      } catch (e) {}
+
+      let mode = 'ten';       // 'ten' | 'endless'
+      let gameState = 'menu'; // 'menu' | 'idle' | 'flying' | 'cooldown' | 'ended'
+      let score = 0;
+      let made = 0;
+      let attempts = 0;
+      let streak = 0;
+      const maxTenShots = 10;
+
+      // Posizione dinamica del canestro (oscilla leggermente in striscia IN FUOCO)
+      let hoopPhase = 0;
+      let hoopOffsetX = 0;
+
+      // Drag / Swipe
+      let isDragging = false;
+      let dragStart = { x: 0, y: 0, time: 0 };
+      let dragCurr = { x: 0, y: 0 };
+
+      // Animazione palla, retina e particelle
+      let activeShot = null;
+      let trail = [];
+      let particles = [];
+      let netSwish = 0;
+      let netVel = 0;
+      let rimShake = 0;
+      let shakeIntensity = 0;
+      let feedbackTimeout = null;
+
+      let cw = 400;
+      let ch = 400;
+
+      function resize() {
+        const rect = stage.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cw = Math.max(260, rect.width);
+        ch = Math.max(240, rect.height);
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function getHoopGeometry() {
+        const cx = cw / 2 + hoopOffsetX;
+        const boardW = Math.min(186, cw * 0.44);
+        const boardH = boardW * 0.62;
+        const boardTop = Math.max(46, ch * 0.14);
+        const hoopY = boardTop + boardH * 0.72;
+        const rimW = Math.min(60, boardW * 0.35);
+        const startX = cw / 2;
+        const startY = ch * 0.84;
+        const ballR = Math.min(34, Math.max(24, cw * 0.08));
+        return { cx, boardW, boardH, boardTop, hoopY, rimW, startX, startY, ballR };
+      }
+
+      function updateHUD() {
+        scoreEl.textContent = String(score);
+        madeEl.textContent = mode === 'ten' ? `${made}/${maxTenShots}` : `${made}/${attempts}`;
+        const pct = attempts > 0 ? Math.round((made / attempts) * 100) : 0;
+        pctEl.textContent = `${pct}%`;
+        streakEl.textContent = String(streak);
+        bestEl.textContent = String(bestScore);
+        startBestEl.textContent = String(bestScore);
+
+        modeBadge.textContent = mode === 'ten'
+          ? `10 TIRI • ${Math.min(attempts + (gameState === 'idle' ? 1 : 0), maxTenShots)}/${maxTenShots}`
+          : 'SFIDA INFINITA';
+
+        // Pulsante Termina Partita visibile SOLO in Sfida Infinita
+        endRunBtn.classList.toggle('show', mode === 'endless' && gameState !== 'menu' && gameState !== 'ended');
+        fireBadge.classList.toggle('show', streak >= 3);
+      }
+
+      function saveBest() {
+        if (score > bestScore) {
+          bestScore = score;
+          try {
+            localStorage.setItem(STORAGE_KEY, String(bestScore));
+          } catch (e) {}
+        }
+      }
+
+      function showBanner(text, cls) {
+        if (feedbackTimeout) clearTimeout(feedbackTimeout);
+        feedbackBanner.textContent = text;
+        feedbackBanner.className = `feedback-banner show ${cls}`;
+        feedbackTimeout = setTimeout(() => {
+          feedbackBanner.classList.remove('show');
+        }, 1250);
+      }
+
+      function spawnParticles(x, y, count, palette) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 95 + Math.random() * 220;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 95,
+            r: 2.5 + Math.random() * 4.5,
+            color: palette[Math.floor(Math.random() * palette.length)],
+            life: 0.55 + Math.random() * 0.45,
+            maxLife: 1.0
+          });
+        }
+      }
+
+      function startGame(selectedMode) {
+        ensureAudio();
+        mode = selectedMode;
+        score = 0;
+        made = 0;
+        attempts = 0;
+        streak = 0;
+        hoopOffsetX = 0;
+        hoopPhase = 0;
+        isDragging = false;
+        activeShot = null;
+        trail = [];
+        particles = [];
+        gameState = 'idle';
+        startOverlay.classList.add('hidden');
+        endOverlay.classList.add('hidden');
+        swipeHint.classList.remove('hidden');
+        updateHUD();
+      }
+
+      function returnToMenu() {
+        saveBest();
+        gameState = 'menu';
+        isDragging = false;
+        activeShot = null;
+        endOverlay.classList.add('hidden');
+        startOverlay.classList.remove('hidden');
+        updateHUD();
+      }
+
+      function endTenGame() {
+        gameState = 'ended';
+        isDragging = false;
+        saveBest();
+        playSound('whistle');
+        const pct = attempts > 0 ? Math.round((made / attempts) * 100) : 0;
+        document.getElementById('sumMade').textContent = `${made} / ${maxTenShots}`;
+        document.getElementById('sumPct').textContent = `${pct}%`;
+        document.getElementById('sumScore').textContent = String(score);
+        document.getElementById('sumBest').textContent = String(bestScore);
+        document.getElementById('endTitle').textContent = score >= bestScore && score > 0 ? 'Nuovo Record!' : 'Serie Completata!';
+        endOverlay.classList.remove('hidden');
+        updateHUD();
+      }
+
+      // Calcola il tiro da direzione e lunghezza/velocità dello swipe
+      function launchSwipe(dx, dy, elapsedMs) {
+        if (dy > -28) return; // serve trascinare verso l'alto
+        const geo = getHoopGeometry();
+        const speedFactor = Math.max(0.75, Math.min(1.45, 220 / Math.max(95, elapsedMs)));
+
+        const idealDistY = Math.max(120, geo.startY - geo.hoopY);
+        const rawPower = (Math.abs(dy) / (ch * 0.34)) * (0.72 + 0.28 * speedFactor);
+        const power = Math.max(0.45, Math.min(1.55, rawPower));
+
+        const slopeX = dx / Math.max(1, Math.abs(dy));
+        const aimXAtHoop = geo.startX + slopeX * idealDistY * Math.min(1.15, power);
+        const errX = aimXAtHoop - geo.cx;
+        const errPower = power - 1.0;
+
+        // Scalabilità naturale: la tolleranza si restringe leggermente in striscia
+        const streakTighten = Math.max(0.68, 1 - streak * 0.04);
+        const swishX = geo.rimW * 0.36 * streakTighten;
+        const scoreX = geo.rimW * 0.66 * streakTighten;
+
+        let outcome = 'miss';
+        if (Math.abs(errX) <= swishX && Math.abs(errPower) <= 0.14 * streakTighten) {
+          outcome = 'swish';
+        } else if (Math.abs(errX) <= scoreX && Math.abs(errPower) <= 0.24 * streakTighten) {
+          outcome = 'score';
+        } else if (power < 0.72) {
+          outcome = 'airball-short';
+        } else if (power > 1.32) {
+          outcome = 'airball-long';
+        } else {
+          outcome = 'rim-miss';
+        }
+
+        const targetX = outcome === 'swish' ? geo.cx : Math.max(geo.ballR, Math.min(cw - geo.ballR, aimXAtHoop));
+        const targetY = outcome === 'airball-short'
+          ? geo.hoopY + 65
+          : outcome === 'airball-long'
+            ? geo.boardTop + 14
+            : geo.hoopY;
+
+        attempts++;
+        gameState = 'flying';
+        swipeHint.classList.add('hidden');
+        playSound('swipe');
+
+        activeShot = {
+          outcome,
+          targetX,
+          targetY,
+          errX,
+          start: performance.now(),
+          duration: outcome === 'score' ? 1050 : 900,
+          impactHandled: false,
+          startX: geo.startX,
+          startY: geo.startY,
+          startR: geo.ballR
+        };
+        trail = [];
+        updateHUD();
+      }
+
+      function finishShot() {
+        const s = activeShot;
+        const geo = getHoopGeometry();
+
+        if (s.outcome === 'swish' || s.outcome === 'score') {
+          made++;
+          streak++;
+          const isFire = streak >= 3;
+          const gained = (s.outcome === 'swish' ? 3 : 2) + (isFire ? 1 : 0);
+          score += gained;
+          saveBest();
+
+          if (s.outcome === 'swish') {
+            showBanner(`SWISH! +${gained}`, 'swish');
+            perfectFlash.classList.add('show');
+            setTimeout(() => perfectFlash.classList.remove('show'), 260);
+            shakeIntensity = 7;
+            spawnParticles(geo.cx, geo.hoopY + 12, 30, ['#22c55e', '#facc15', '#ffffff', '#f97316']);
+          } else {
+            showBanner(`CANESTRO! +${gained}`, 'score');
+            spawnParticles(geo.cx, geo.hoopY + 12, 18, ['#facc15', '#f97316', '#ffffff']);
+          }
+          playSound('swish');
+          if (streak >= 2) playSound('crowd');
+        } else {
+          // In Sfida Infinita NON si perde mai: azzera solo la striscia
+          streak = 0;
+          if (s.outcome === 'airball-short' || s.outcome === 'airball-long') {
+            showBanner('AIRBALL!', 'miss');
+          } else {
+            showBanner('FERRO!', 'miss');
+          }
+          playSound('miss');
+        }
+
+        updateHUD();
+        activeShot = null;
+        gameState = 'cooldown';
+
+        setTimeout(() => {
+          if (mode === 'ten' && attempts >= maxTenShots) {
+            endTenGame();
+            return;
+          }
+          gameState = 'idle';
+          updateHUD();
+        }, 560);
+      }
+
+      // Disegno campo 2.5D
+      function drawArena(geo) {
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
+        bgGrad.addColorStop(0, '#070b14');
+        bgGrad.addColorStop(0.54, '#111827');
+        bgGrad.addColorStop(0.55, '#432818');
+        bgGrad.addColorStop(1, '#1e120a');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, cw, ch);
+
+        const horizonY = ch * 0.56;
+
+        // Spalti e pubblico
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, horizonY - ch * 0.22, cw, ch * 0.22);
+        for (let row = 0; row < 3; row++) {
+          const ry = horizonY - 14 - row * 24;
+          ctx.fillStyle = row === 0 ? 'rgba(30,41,59,0.72)' : 'rgba(15,23,42,0.72)';
+          ctx.fillRect(0, ry, cw, 20);
+          for (let x = 8; x < cw; x += 22) {
+            const h = 10 + ((x * 13 + row * 7) % 8);
+            ctx.fillStyle = (x + row) % 3 === 0 ? 'rgba(100,116,139,0.28)' : 'rgba(51,65,85,0.35)';
+            ctx.beginPath();
+            ctx.arc(x, ry + 6, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillRect(x - 6, ry + 11, 12, h);
+          }
+        }
+
+        // Luci dall'alto
+        const drawLight = (lx) => {
+          const g = ctx.createRadialGradient(lx, 0, 6, lx, ch * 0.4, cw * 0.42);
+          g.addColorStop(0, 'rgba(255, 247, 237, 0.22)');
+          g.addColorStop(1, 'rgba(255, 247, 237, 0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, cw, horizonY + 80);
+        };
+        drawLight(cw * 0.25);
+        drawLight(cw * 0.5);
+        drawLight(cw * 0.75);
+
+        // Parquet prospettico
+        const pGrad = ctx.createLinearGradient(0, horizonY, 0, ch);
+        pGrad.addColorStop(0, '#9a5b25');
+        pGrad.addColorStop(0.45, '#b86f2d');
+        pGrad.addColorStop(1, '#6f3d16');
+        ctx.fillStyle = pGrad;
+        ctx.fillRect(0, horizonY, cw, ch - horizonY);
+
+        ctx.strokeStyle = 'rgba(69, 32, 9, 0.28)';
+        ctx.lineWidth = 1.2;
+        for (let i = -8; i <= 8; i++) {
+          ctx.beginPath();
+          ctx.moveTo(cw / 2 + i * 26, horizonY);
+          ctx.lineTo(cw / 2 + i * 90, ch);
+          ctx.stroke();
+        }
+
+        // Area pitturata e lunetta
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.32)';
+        ctx.beginPath();
+        ctx.moveTo(cw * 0.36, horizonY);
+        ctx.lineTo(cw * 0.64, horizonY);
+        ctx.lineTo(cw * 0.78, ch * 0.88);
+        ctx.lineTo(cw * 0.22, ch * 0.88);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(cw / 2, ch * 0.88, cw * 0.28, ch * 0.06, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+
+        // Palo supporto
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(geo.cx - 10, geo.boardTop + geo.boardH, 20, horizonY - (geo.boardTop + geo.boardH) + 8);
+      }
+
+      function drawBackboardAndRim(geo, isFire) {
+        ctx.save();
+        ctx.translate(rimShake, 0);
+
+        const bx = geo.cx - geo.boardW / 2;
+        const by = geo.boardTop;
+
+        if (isFire) {
+          ctx.shadowColor = '#f97316';
+          ctx.shadowBlur = 24;
+        }
+
+        ctx.fillStyle = isFire ? 'rgba(251, 146, 60, 0.22)' : 'rgba(226, 232, 240, 0.16)';
+        ctx.strokeStyle = isFire ? '#facc15' : '#ef4444';
+        ctx.lineWidth = 4;
+        ctx.fillRect(bx, by, geo.boardW, geo.boardH);
+        ctx.strokeRect(bx, by, geo.boardW, geo.boardH);
+        ctx.shadowBlur = 0;
+
+        // Quadrato di mira
+        const sqW = geo.boardW * 0.36;
+        const sqH = geo.boardH * 0.34;
+        ctx.strokeStyle = isFire ? 'rgba(250, 204, 21, 0.95)' : 'rgba(239, 68, 68, 0.9)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(geo.cx - sqW / 2, geo.hoopY - sqH + 2, sqW, sqH);
+
+        // Riflesso vetro
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.beginPath();
+        ctx.moveTo(bx + 12, by);
+        ctx.lineTo(bx + 42, by);
+        ctx.lineTo(bx + 10, by + geo.boardH);
+        ctx.lineTo(bx, by + geo.boardH);
+        ctx.closePath();
+        ctx.fill();
+
+        // Retro ferro
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.ellipse(geo.cx, geo.hoopY, geo.rimW / 2, 7, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawNetAndFrontRim(geo) {
+        ctx.save();
+        ctx.translate(rimShake, 0);
+
+        const netH = geo.rimW * 0.92;
+        const spread = netSwish * 14;
+        const topHalf = geo.rimW / 2 - 2;
+        const botHalf = geo.rimW * 0.3 + spread;
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.8;
+        const strands = 7;
+        for (let i = 0; i <= strands; i++) {
+          const t = i / strands;
+          const xTop = geo.cx - topHalf + t * topHalf * 2;
+          const xBot = geo.cx - botHalf + t * botHalf * 2;
+          ctx.beginPath();
+          ctx.moveTo(xTop, geo.hoopY + 2);
+          ctx.quadraticCurveTo(geo.cx + (xTop - geo.cx) * 0.7 + spread * (t - 0.5), geo.hoopY + netH * 0.55, xBot, geo.hoopY + netH);
+          ctx.stroke();
+        }
+        for (let r = 1; r <= 3; r++) {
+          const rt = r / 4;
+          const yR = geo.hoopY + netH * rt;
+          const halfR = topHalf + (botHalf - topHalf) * rt;
+          ctx.beginPath();
+          ctx.moveTo(geo.cx - halfR, yR);
+          ctx.lineTo(geo.cx + halfR, yR);
+          ctx.stroke();
+        }
+
+        // Fronte ferro
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.ellipse(geo.cx, geo.hoopY, geo.rimW / 2, 7, 0, 0, Math.PI);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawBasketball(x, y, radius, rotation, onFire) {
+        ctx.save();
+        ctx.translate(x, y);
+
+        if (onFire) {
+          const fg = ctx.createRadialGradient(0, 0, radius * 0.4, 0, 0, radius * 2.0);
+          fg.addColorStop(0, 'rgba(250, 204, 21, 0.85)');
+          fg.addColorStop(0.5, 'rgba(249, 115, 22, 0.45)');
+          fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(0, 0, radius * 2.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.rotate(rotation);
+
+        const bg = ctx.createRadialGradient(-radius * 0.3, -radius * 0.3, radius * 0.1, 0, 0, radius);
+        bg.addColorStop(0, '#fdba74');
+        bg.addColorStop(0.45, '#ea580c');
+        bg.addColorStop(1, '#7c2d12');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = Math.max(1.5, radius * 0.08);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-radius, 0);
+        ctx.lineTo(radius, 0);
+        ctx.moveTo(0, -radius);
+        ctx.lineTo(0, radius);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(-radius * 0.72, 0, radius * 0.72, -0.7, 0.7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(radius * 0.72, 0, radius * 0.72, Math.PI - 0.7, Math.PI + 0.7);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // Freccia/scia guida discreta durante il trascinamento
+      function drawSwipeGuide(geo) {
+        if (!isDragging || gameState !== 'idle') return;
+        const dx = dragCurr.x - dragStart.x;
+        const dy = dragCurr.y - dragStart.y;
+        if (dy > -12) return;
+
+        const guideFactor = Math.max(0.28, 0.9 - streak * 0.1);
+        const steps = 6;
+        ctx.save();
+        for (let i = 1; i <= steps; i++) {
+          const t = (i / steps) * guideFactor;
+          const px = geo.startX + dx * t;
+          const py = geo.startY + dy * t;
+          ctx.globalAlpha = Math.max(0.18, 1 - i / (steps + 1));
+          ctx.fillStyle = streak >= 3 ? '#facc15' : '#fdba74';
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(3, 8 - i * 0.8), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Loop principale
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        // Lieve movimento laterale del canestro quando sei IN FUOCO (3+ canestri)
+        if (streak >= 3 && (gameState === 'idle' || gameState === 'flying')) {
+          const amp = Math.min(cw * 0.15, (streak - 2) * (cw * 0.032));
+          const speed = 1.2 + Math.min(1.4, (streak - 2) * 0.25);
+          hoopPhase += dt * speed;
+          hoopOffsetX = Math.sin(hoopPhase) * amp;
+        } else if (gameState === 'idle' || gameState === 'cooldown') {
+          hoopOffsetX *= Math.pow(0.05, dt);
+        }
+
+        netVel += (-34 * netSwish - 5.2 * netVel) * dt;
+        netSwish += netVel * dt;
+        rimShake *= Math.pow(0.08, dt);
+        shakeIntensity = Math.max(0, shakeIntensity - dt * 26);
+
+        const geo = getHoopGeometry();
+        const isFire = streak >= 3;
+
+        ctx.save();
+        if (shakeIntensity > 0.2) {
+          ctx.translate((Math.random() - 0.5) * shakeIntensity, (Math.random() - 0.5) * shakeIntensity);
+        }
+
+        drawArena(geo);
+        drawBackboardAndRim(geo, isFire);
+        drawSwipeGuide(geo);
+
+        let bx = geo.startX;
+        let by = geo.startY;
+        let br = geo.ballR;
+        let rot = 0;
+        let ballBehindRim = false;
+
+        if (isDragging && gameState === 'idle') {
+          bx = geo.startX + Math.max(-28, Math.min(28, (dragCurr.x - dragStart.x) * 0.18));
+          by = geo.startY + Math.max(-24, Math.min(22, (dragCurr.y - dragStart.y) * 0.18));
+        } else if (gameState === 'flying' && activeShot) {
+          const t = Math.min(1, (now - activeShot.start) / activeShot.duration);
+          const apexY = Math.min(geo.hoopY - 120, ch * 0.07);
+
+          if (t < 0.68) {
+            const p = t / 0.68;
+            bx = activeShot.startX + (activeShot.targetX - activeShot.startX) * p;
+            const linearY = activeShot.startY + (activeShot.targetY - activeShot.startY) * p;
+            by = linearY - Math.sin(p * Math.PI) * (activeShot.startY - apexY) * 0.62;
+            br = activeShot.startR * (1 - p * 0.52);
+            rot = p * Math.PI * 3.8;
+          } else {
+            const p = (t - 0.68) / 0.32;
+            if (!activeShot.impactHandled) {
+              activeShot.impactHandled = true;
+              if (activeShot.outcome === 'swish') {
+                netVel = 9.5;
+              } else if (activeShot.outcome === 'score') {
+                rimShake = 6;
+                playSound('rim');
+                netVel = 6.5;
+              } else if (activeShot.outcome === 'airball-long') {
+                playSound('board');
+              } else if (activeShot.outcome === 'rim-miss') {
+                rimShake = 9;
+                playSound('rim');
+              }
+            }
+
+            if (activeShot.outcome === 'swish' || activeShot.outcome === 'score') {
+              ballBehindRim = true;
+              bx = geo.cx + Math.sin(p * Math.PI) * (activeShot.outcome === 'score' ? 12 : 0);
+              by = geo.hoopY + p * (ch * 0.38);
+              br = activeShot.startR * 0.48;
+              rot = 3.8 * Math.PI + p * Math.PI;
+            } else {
+              const bounceDir = activeShot.errX >= 0 ? 1 : -1;
+              bx = activeShot.targetX + bounceDir * p * 54;
+              by = activeShot.targetY - Math.sin(p * Math.PI) * 52 + p * 145;
+              br = activeShot.startR * 0.5;
+              rot = 3.8 * Math.PI + p * Math.PI * 2;
+            }
+          }
+
+          trail.push({ x: bx, y: by, r: br * 0.7, life: isFire ? 0.34 : 0.16 });
+          if (trail.length > 18) trail.shift();
+
+          if (t >= 1) finishShot();
+        }
+
+        // Ombra dinamica sul parquet
+        if (gameState !== 'menu') {
+          const shadowScale = gameState === 'flying' ? Math.max(0.35, br / geo.ballR) : 1;
+          ctx.save();
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+          ctx.beginPath();
+          ctx.ellipse(bx, ch * 0.91, br * 1.15 * shadowScale, br * 0.3 * shadowScale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Scia palla / fuoco
+        for (let i = trail.length - 1; i >= 0; i--) {
+          const tr = trail[i];
+          tr.life -= dt;
+          if (tr.life <= 0) {
+            trail.splice(i, 1);
+            continue;
+          }
+          ctx.globalAlpha = Math.max(0, tr.life * (isFire ? 1.8 : 1.1));
+          ctx.fillStyle = isFire ? (i % 2 === 0 ? '#facc15' : '#ef4444') : 'rgba(251, 146, 60, 0.35)';
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, tr.r * (0.4 + tr.life), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        if (ballBehindRim) {
+          drawBasketball(bx, by, br, rot, isFire);
+          drawNetAndFrontRim(geo);
+        } else {
+          drawNetAndFrontRim(geo);
+          if (gameState !== 'menu') {
+            drawBasketball(bx, by, br, rot, isFire);
+          }
+        }
+
+        // Particelle coriandoli
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 380 * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x, p.y, p.r, p.r * 1.4);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+        requestAnimationFrame(loop);
+      }
+
+      // Input Touch / Mouse Drag diretto sul pallone
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (gameState !== 'idle') return;
+        ensureAudio();
+        const pos = getPointerPos(e);
+        const geo = getHoopGeometry();
+        const distToBall = Math.hypot(pos.x - geo.startX, pos.y - geo.startY);
+        if (distToBall <= geo.ballR + 68) {
+          isDragging = true;
+          dragStart = { x: pos.x, y: pos.y, time: performance.now() };
+          dragCurr = { x: pos.x, y: pos.y };
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        dragCurr = getPointerPos(e);
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (!isDragging) return;
+        const dx = dragCurr.x - dragStart.x;
+        const dy = dragCurr.y - dragStart.y;
+        const elapsed = performance.now() - dragStart.time;
+        isDragging = false;
+        launchSwipe(dx, dy, elapsed);
+      });
+
+      window.addEventListener('pointercancel', () => {
+        isDragging = false;
+      });
+
+      // Pulsanti menu e audio
+      document.getElementById('startTenBtn').addEventListener('click', () => startGame('ten'));
+      document.getElementById('startEndlessBtn').addEventListener('click', () => startGame('endless'));
+      document.getElementById('replayBtn').addEventListener('click', () => startGame('ten'));
+      document.getElementById('backMenuBtn').addEventListener('click', returnToMenu);
+      endRunBtn.addEventListener('click', returnToMenu);
+
+      muteBtn.addEventListener('click', () => {
+        isMuted = !isMuted;
+        muteBtn.textContent = isMuted ? '🔇' : '🔊';
+      });
+
+      window.addEventListener('resize', resize);
+      window.onload = () => {
+        resize();
+        updateHUD();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
